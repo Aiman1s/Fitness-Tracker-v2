@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Fitness Tracker">
+<title>Fitness Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f5f5f4;
+  --bg-primary: #ffffff;
+  --bg-secondary: #f0efea;
+  --text-primary: #1a1a18;
+  --text-secondary: #6b6b67;
+  --border: rgba(0,0,0,0.10);
+  --border-med: rgba(0,0,0,0.18);
+  --green-bg: #EAF3DE; --green-text: #3B6D11; --green: #639922;
+  --blue-bg: #E6F1FB;  --blue-text: #185FA5;  --blue: #378ADD;
+  --purple-bg: #EEEDFE; --purple-text: #534AB7; --purple: #7F77DD;
+  --amber-bg: #FAEEDA; --amber-text: #854F0B; --amber: #EF9F27;
+  --red-bg: #FCEBEB; --red-text: #A32D2D;
+  --radius: 10px;
+  --radius-sm: 7px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111110;
+    --bg-primary: #1c1c1e;
+    --bg-secondary: #2c2c2e;
+    --text-primary: #f2f2f7;
+    --text-secondary: #aeaeb2;
+    --border: rgba(255,255,255,0.08);
+    --border-med: rgba(255,255,255,0.16);
+    --green-bg: #162810; --green-text: #8ecf5a;
+    --blue-bg: #0c2540;  --blue-text: #6ab0f5;
+    --purple-bg: #1a1640; --purple-text: #a89df5;
+    --amber-bg: #2a1e08; --amber-text: #f5c06a;
+    --red-bg: #2a1010; --red-text: #f09595;
+  }
+}
+
+body { font-family: var(--font); background: var(--bg); color: var(--text-primary); min-height: 100vh; }
+
+/* ── HEADER ── */
+header {
+  background: var(--bg-primary);
+  border-bottom: 0.5px solid var(--border);
+  padding: 14px 16px 0;
+  position: sticky; top: 0; z-index: 20;
+}
+
+.header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+header h1 { font-size: 17px; font-weight: 500; }
+
+.week-nav { display: flex; align-items: center; gap: 6px; }
+.week-nav button {
+  background: var(--bg-secondary); border: 0.5px solid var(--border-med);
+  border-radius: var(--radius-sm); color: var(--text-primary);
+  font-size: 13px; padding: 5px 11px; cursor: pointer; font-family: var(--font);
+}
+.week-nav button:active { opacity: 0.6; }
+.week-nav span { font-size: 13px; font-weight: 500; min-width: 60px; text-align: center; }
+.reset-btn {
+  font-size: 11px; padding: 4px 9px; background: transparent;
+  border: 0.5px solid var(--border-med); border-radius: var(--radius-sm);
+  color: var(--text-secondary); cursor: pointer; font-family: var(--font);
+}
+
+/* ── TABS ── */
+.tabs { display: flex; gap: 0; }
+.tab {
+  font-size: 13px; font-weight: 500; padding: 8px 16px;
+  color: var(--text-secondary); cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color .15s, border-color .15s;
+  background: none; border-top: none; border-left: none; border-right: none;
+  font-family: var(--font);
+}
+.tab.active { color: var(--text-primary); border-bottom-color: var(--green); }
+
+/* ── PAGES ── */
+.page { display: none; padding: 14px 14px 40px; }
+.page.active { display: block; }
+
+/* ── STAT CARDS ── */
+.stats-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; margin-bottom: 14px; }
+@media(min-width:600px){ .stats-grid { grid-template-columns: repeat(4,1fr); } }
+.stat-card { background: var(--bg-primary); border-radius: var(--radius-sm); padding: 10px 12px; }
+.stat-label { font-size: 10px; color: var(--text-secondary); margin-bottom: 2px; }
+.stat-val { font-size: 20px; font-weight: 500; }
+.stat-sub { font-size: 10px; color: var(--text-secondary); }
+
+/* ── SPLIT CARDS ── */
+.split-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 14px; }
+@media(max-width:480px){ .split-grid { grid-template-columns: 1fr; } }
+.split-card { background: var(--bg-primary); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; }
+.split-title { font-size: 11px; font-weight: 500; margin-bottom: 4px; }
+.split-ex { font-size: 10.5px; color: var(--text-secondary); line-height: 1.85; }
+
+/* ── LEGEND ── */
+.legend { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.leg { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-secondary); }
+.leg-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+/* ── WEEK GRID ── */
+.week-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; margin-bottom: 10px; }
+@media(max-width:600px){ .week-grid { grid-template-columns: repeat(2,1fr); } }
+@media(max-width:340px){ .week-grid { grid-template-columns: 1fr; } }
+
+.day-card {
+  background: var(--bg-primary); border: 0.5px solid var(--border);
+  border-radius: var(--radius); padding: 9px; display: flex; flex-direction: column; gap: 5px;
+}
+.day-name { font-size: 10px; font-weight: 500; color: var(--text-secondary); }
+.badge { font-size: 10px; font-weight: 500; padding: 2px 7px; border-radius: 4px; display: inline-block; align-self: flex-start; }
+.badge-lift   { background: var(--green-bg);  color: var(--green-text); }
+.badge-run    { background: var(--blue-bg);   color: var(--blue-text); }
+.badge-both   { background: var(--purple-bg); color: var(--purple-text); }
+.badge-rest   { background: var(--bg-secondary); color: var(--text-secondary); border: 0.5px solid var(--border-med); }
+.pbar-wrap { background: var(--bg-secondary); border-radius: 4px; height: 3px; }
+.pbar { height: 3px; border-radius: 4px; background: var(--green); transition: width .25s; }
+
+.check-list { list-style: none; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.check-item { display: flex; align-items: flex-start; gap: 5px; font-size: 10.5px; line-height: 1.4; }
+.check-item input[type=checkbox] { margin-top: 1px; flex-shrink: 0; width: 13px; height: 13px; cursor: pointer; }
+.check-item.protein input { accent-color: var(--blue); }
+.check-item.cals    input { accent-color: var(--blue); }
+.check-item.sleep   input { accent-color: var(--purple); }
+
+.toggles { display: flex; flex-direction: column; gap: 3px; padding-top: 6px; border-top: 0.5px solid var(--border); margin-top: auto; }
+.toggle-row { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--text-secondary); cursor: pointer; }
+.toggle-row input { accent-color: var(--green); flex-shrink: 0; cursor: pointer; }
+.toggle-row.run-tog input { accent-color: var(--blue); }
+
+.hint { font-size: 11px; color: var(--text-secondary); margin-top: 6px; }
+
+/* ── PROGRESS PAGE ── */
+.progress-header { margin-bottom: 16px; }
+.progress-header h2 { font-size: 16px; font-weight: 500; margin-bottom: 2px; }
+.progress-header p { font-size: 12px; color: var(--text-secondary); }
+
+.summary-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; margin-bottom: 20px; }
+@media(min-width:500px){ .summary-grid { grid-template-columns: repeat(4,1fr); } }
+
+.summary-card { background: var(--bg-primary); border-radius: var(--radius-sm); padding: 12px; }
+.summary-card .s-label { font-size: 10px; color: var(--text-secondary); margin-bottom: 4px; }
+.summary-card .s-val { font-size: 22px; font-weight: 500; }
+.summary-card .s-sub { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+
+.streak-card {
+  background: var(--bg-primary); border: 0.5px solid var(--border);
+  border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px;
+  display: flex; align-items: center; gap: 16px;
+}
+.streak-flame { font-size: 32px; line-height: 1; }
+.streak-info h3 { font-size: 15px; font-weight: 500; }
+.streak-info p { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+.chart-card {
+  background: var(--bg-primary); border: 0.5px solid var(--border);
+  border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px;
+}
+.chart-card h3 { font-size: 13px; font-weight: 500; margin-bottom: 12px; color: var(--text-primary); }
+.chart-wrap { position: relative; height: 180px; }
+
+.week-dots { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+.week-dot {
+  width: 28px; height: 28px; border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 500; cursor: default;
+}
+
+.no-data { font-size: 12px; color: var(--text-secondary); text-align: center; padding: 24px 0; }
+
+/* ── SAVE BUTTONS ── */
+.save-btn {
+  font-size: 11px; padding: 4px 9px;
+  border: 0.5px solid var(--border-med); border-radius: var(--radius-sm);
+  color: var(--text-secondary); cursor: pointer; font-family: var(--font);
+  background: transparent; display: flex; align-items: center; gap: 4px;
+}
+.save-btn:active { opacity: 0.6; }
+.save-btn.import-btn { color: var(--blue-text); border-color: var(--blue-text); }
+.save-btn.export-btn { color: var(--green-text); border-color: var(--green-text); }
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: var(--text-primary); color: var(--bg-primary);
+  font-size: 12px; padding: 8px 16px; border-radius: 20px;
+  opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 100;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <h1>Fitness Tracker</h1>
+    <div style="display:flex;gap:6px;align-items:center">
+      <div class="week-nav">
+        <button onclick="changeWeek(-1)">←</button>
+        <span id="week-label">Week 1</span>
+        <button onclick="changeWeek(1)">→</button>
+      </div>
+      <button class="reset-btn" onclick="resetWeek()">Reset</button>
+      <button class="save-btn export-btn" onclick="exportSave()" title="Download your save file">⬇ Export</button>
+      <button class="save-btn import-btn" onclick="document.getElementById('import-input').click()" title="Load a save file">⬆ Import</button>
+      <input type="file" id="import-input" accept=".json" style="display:none" onchange="importSave(event)">
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('tracker')">Tracker</button>
+    <button class="tab" onclick="showTab('progress')">Progress</button>
+  </div>
+</header>
+
+<!-- ══════════ TRACKER TAB ══════════ -->
+<div id="tab-tracker" class="page active">
+
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-label">Protein target</div><div class="stat-val">168g</div><div class="stat-sub">2.2g/kg · 76kg</div></div>
+    <div class="stat-card"><div class="stat-label">Lift only</div><div class="stat-val">2,900</div><div class="stat-sub">kcal · surplus</div></div>
+    <div class="stat-card"><div class="stat-label">Run only</div><div class="stat-val">3,100</div><div class="stat-sub">kcal · +200 run</div></div>
+    <div class="stat-card"><div class="stat-label">Lift + Run</div><div class="stat-val">3,300</div><div class="stat-sub">kcal · combo</div></div>
+  </div>
+
+  <div class="split-grid">
+    <div class="split-card">
+      <div class="split-title" style="color:var(--green-text)">Push — chest · shoulders · triceps</div>
+      <div class="split-ex">Bench press · 4×8<br>Incline DB press · 3×10<br>Lateral raise · 3×15<br>Overhead press · 3×8<br>Tricep pushdown · 3×12</div>
+    </div>
+    <div class="split-card">
+      <div class="split-title" style="color:var(--blue-text)">Pull — back · biceps</div>
+      <div class="split-ex">Barbell row · 4×8<br>Pull-up / lat pulldown · 3×10<br>Cable row · 3×12<br>Face pull · 3×15<br>Bicep curl · 3×12</div>
+    </div>
+    <div class="split-card">
+      <div class="split-title" style="color:var(--purple-text)">Legs — quads · hamstrings · glutes</div>
+      <div class="split-ex">Squat · 4×8<br>Romanian deadlift · 3×10<br>Leg press · 3×12<br>Leg curl · 3×12<br>Calf raise · 4×15</div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="leg"><div class="leg-dot" style="background:var(--green)"></div>Lift</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--blue)"></div>Run</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--purple)"></div>Lift + Run</div>
+    <div class="leg"><div class="leg-dot" style="background:#888"></div>Rest</div>
+  </div>
+
+  <div class="week-grid" id="week-grid"></div>
+  <p class="hint">Toggle lift and run on any day. Lift type cycles Push → Pull → Legs automatically.</p>
+</div>
+
+<!-- ══════════ PROGRESS TAB ══════════ -->
+<div id="tab-progress" class="page">
+
+  <div class="progress-header">
+    <h2>Your progress</h2>
+    <p>Tracking across all completed weeks</p>
+  </div>
+
+  <div class="summary-grid">
+    <div class="summary-card"><div class="s-label">Current streak</div><div class="s-val" id="p-streak">—</div><div class="s-sub">perfect days in a row</div></div>
+    <div class="summary-card"><div class="s-label">Best streak</div><div class="s-val" id="p-best-streak">—</div><div class="s-sub">all-time record</div></div>
+    <div class="summary-card"><div class="s-label">Workouts done</div><div class="s-val" id="p-lifts">—</div><div class="s-sub">total lift sessions</div></div>
+    <div class="summary-card"><div class="s-label">Runs done</div><div class="s-val" id="p-runs">—</div><div class="s-sub">total run sessions</div></div>
+  </div>
+
+  <div class="streak-card">
+    <div class="streak-flame" id="streak-icon">🔥</div>
+    <div class="streak-info">
+      <h3 id="streak-headline">Keep it going</h3>
+      <p id="streak-subline">Complete all daily targets to build your streak</p>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <h3>Weekly completion %</h3>
+    <div class="chart-wrap"><canvas id="chart-completion"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <h3>Protein &amp; calorie hit rate</h3>
+    <div class="chart-wrap"><canvas id="chart-nutrition"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <h3>Day-by-day streak heatmap</h3>
+    <p style="font-size:11px;color:var(--text-secondary);margin-bottom:10px">Green = all targets hit · Amber = partial · Grey = not started</p>
+    <div class="week-dots" id="streak-dots"></div>
+  </div>
+
+</div>
+
+<script>
+// ── CONSTANTS ──────────────────────────────────────────────
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const LIFT_SEQ = ['Push','Pull','Legs'];
+const DEFAULT_LIFTS = [true,true,true,false,true,true,false];
+const DEFAULT_RUNS  = [true,false,true,false,false,false,true];
+const MAX_WEEKS = 52;
+
+let currentWeek = 1;
+let charts = {};
+
+// ── STORAGE ────────────────────────────────────────────────
+function skey(w){ return 'ft4_w'+w; }
+function loadWeek(w){ try{ const r=localStorage.getItem(skey(w)); return r?JSON.parse(r):null; }catch(e){ return null; } }
+function saveWeek(w,d){ try{ localStorage.setItem(skey(w),JSON.stringify(d)); }catch(e){} }
+function defaultData(){
+  return DAYS.map((_,i)=>({ hasLift:DEFAULT_LIFTS[i], isRun:DEFAULT_RUNS[i], checks:{} }));
+}
+
+// ── HELPERS ────────────────────────────────────────────────
+function getLiftName(data,idx){
+  let c=0; for(let i=0;i<=idx;i++) if(data[i].hasLift) c++;
+  return LIFT_SEQ[(c-1)%LIFT_SEQ.length];
+}
+function calLabel(hasLift,isRun){
+  if(hasLift&&isRun) return '3,300 kcal';
+  if(isRun)          return '3,100 kcal';
+  if(hasLift)        return '2,900 kcal';
+  return '2,600 kcal';
+}
+function getItems(hasLift,isRun,liftName){
+  const items=[];
+  if(hasLift) items.push({id:'lift',   label:'Completed '+liftName+' workout', cls:''});
+  if(isRun)   items.push({id:'run',    label:'Completed run',                  cls:''});
+  items.push(  {id:'protein', label:'Hit protein (168g)',                      cls:'protein'});
+  items.push(  {id:'cals',    label:'Hit calories ('+calLabel(hasLift,isRun)+')', cls:'cals'});
+  items.push(  {id:'sleep',   label:'8h sleep / recovery',                    cls:'sleep'});
+  if(hasLift) items.push({id:'prog',   label:'Logged weights',                 cls:''});
+  return items;
+}
+
+// ── TRACKER RENDER ─────────────────────────────────────────
+function render(){
+  document.getElementById('week-label').textContent = 'Week '+currentWeek;
+  const data = loadWeek(currentWeek)||defaultData();
+  const grid = document.getElementById('week-grid');
+  grid.innerHTML = '';
+
+  DAYS.forEach((day,i)=>{
+    const d = data[i]||{hasLift:false,isRun:false,checks:{}};
+    const {hasLift,isRun} = d;
+    const liftName = hasLift ? getLiftName(data,i) : null;
+    const isRest   = !hasLift && !isRun;
+
+    let badge = isRest
+      ? '<span class="badge badge-rest">Rest</span>'
+      : (hasLift&&isRun)
+        ? '<span class="badge badge-both">'+liftName+' + Run</span>'
+        : hasLift
+          ? '<span class="badge badge-lift">'+liftName+'</span>'
+          : '<span class="badge badge-run">Run</span>';
+
+    const items = getItems(hasLift,isRun,liftName);
+    const done  = items.filter(it=>d.checks[it.id]).length;
+    const pct   = items.length>0 ? Math.round((done/items.length)*100) : 0;
+
+    const checksHTML = items.map(it=>{
+      const chk = d.checks[it.id]?'checked':'';
+      return `<li class="check-item ${it.cls}"><input type="checkbox" data-day="${i}" data-id="${it.id}" ${chk}><span>${it.label}</span></li>`;
+    }).join('');
+
+    const card = document.createElement('div');
+    card.className = 'day-card';
+    card.innerHTML = `
+      <div class="day-name">${day}</div>
+      ${badge}
+      <div class="pbar-wrap"><div class="pbar" style="width:${pct}%"></div></div>
+      <ul class="check-list">${checksHTML}</ul>
+      <div class="toggles">
+        <label class="toggle-row"><input type="checkbox" data-day="${i}" data-toggle="lift" ${hasLift?'checked':''}> Lift day</label>
+        <label class="toggle-row run-tog"><input type="checkbox" data-day="${i}" data-toggle="run" ${isRun?'checked':''}> Run day</label>
+      </div>`;
+    grid.appendChild(card);
+  });
+
+  grid.querySelectorAll('input[data-id]').forEach(cb=>{
+    cb.addEventListener('change',e=>{
+      const i=parseInt(e.target.dataset.day), id=e.target.dataset.id;
+      const data=loadWeek(currentWeek)||defaultData();
+      data[i].checks[id]=e.target.checked;
+      saveWeek(currentWeek,data);
+      render();
+    });
+  });
+  grid.querySelectorAll('input[data-toggle]').forEach(cb=>{
+    cb.addEventListener('change',e=>{
+      const i=parseInt(e.target.dataset.day), type=e.target.dataset.toggle;
+      const data=loadWeek(currentWeek)||defaultData();
+      data[i][type==='lift'?'hasLift':'isRun']=e.target.checked;
+      data[i].checks={};
+      saveWeek(currentWeek,data);
+      render();
+    });
+  });
+}
+
+// ── PROGRESS DATA ──────────────────────────────────────────
+function getAllWeeksData(){
+  const result=[];
+  for(let w=1;w<=MAX_WEEKS;w++){
+    const d=loadWeek(w); if(!d) continue;
+    const anyChecked=d.some(day=>Object.keys(day.checks).length>0);
+    if(!anyChecked) continue;
+    result.push({week:w, days:d});
+  }
+  return result;
+}
+
+function getWeekStats(days){
+  let totalItems=0, totalDone=0, proteinDone=0, proteinTotal=0, calsDone=0, calsTotal=0, liftsDone=0, runsDone=0;
+  days.forEach((d,i)=>{
+    const items=getItems(d.hasLift,d.isRun,d.hasLift?getLiftName(days,i):null);
+    totalItems+=items.length;
+    totalDone+=items.filter(it=>d.checks[it.id]).length;
+    if(items.find(it=>it.id==='protein')){ proteinTotal++; if(d.checks['protein']) proteinDone++; }
+    if(items.find(it=>it.id==='cals'))   { calsTotal++;    if(d.checks['cals'])    calsDone++; }
+    if(d.hasLift && d.checks['lift'])    liftsDone++;
+    if(d.isRun   && d.checks['run'])     runsDone++;
+  });
+  const completionPct = totalItems>0 ? Math.round((totalDone/totalItems)*100) : 0;
+  const proteinPct    = proteinTotal>0 ? Math.round((proteinDone/proteinTotal)*100) : 0;
+  const calsPct       = calsTotal>0   ? Math.round((calsDone/calsTotal)*100)       : 0;
+  return {completionPct, proteinPct, calsPct, liftsDone, runsDone};
+}
+
+function getDayCompletion(day, dayIdx, allDays){
+  const items=getItems(day.hasLift,day.isRun,day.hasLift?getLiftName(allDays,dayIdx):null);
+  if(items.length===0) return -1; // rest day
+  const done=items.filter(it=>day.checks[it.id]).length;
+  return Math.round((done/items.length)*100);
+}
+
+function computeStreaks(){
+  // Build a flat ordered list of all days across all weeks
+  const allDays=[];
+  for(let w=1;w<=MAX_WEEKS;w++){
+    const d=loadWeek(w)||defaultData();
+    d.forEach((day,i)=>allDays.push({day,dayIdx:i,allDays:d}));
+  }
+  let current=0, best=0, temp=0;
+  allDays.forEach(({day,dayIdx,allDays:wd})=>{
+    const pct=getDayCompletion(day,dayIdx,wd);
+    if(pct===100){ temp++; } else { best=Math.max(best,temp); temp=0; }
+  });
+  best=Math.max(best,temp);
+  // current streak = count backwards from most recent day with any data
+  let streak=0;
+  for(let i=allDays.length-1;i>=0;i--){
+    const {day,dayIdx,allDays:wd}=allDays[i];
+    const pct=getDayCompletion(day,dayIdx,wd);
+    if(pct===100) streak++;
+    else if(Object.keys(day.checks).length>0) break; // started but incomplete = broken
+    // if no checks at all, skip (future/untouched days)
+  }
+  return {current:streak, best};
+}
+
+// ── CHART HELPERS ──────────────────────────────────────────
+function isDark(){
+  return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+function gridColor(){ return isDark()?'rgba(255,255,255,0.08)':'rgba(0,0,0,0.07)'; }
+function textColor(){ return isDark()?'#aeaeb2':'#6b6b67'; }
+
+const chartDefaults = {
+  responsive:true, maintainAspectRatio:false,
+  plugins:{ legend:{ display:false }, tooltip:{ mode:'index', intersect:false } },
+  scales:{
+    x:{ grid:{ color:gridColor() }, ticks:{ color:textColor(), font:{size:10} } },
+    y:{ grid:{ color:gridColor() }, ticks:{ color:textColor(), font:{size:10} }, min:0, max:100,
+        callback: v=>v+'%' }
+  }
+};
+
+function makeChart(id, labels, datasets){
+  if(charts[id]) charts[id].destroy();
+  const ctx=document.getElementById(id).getContext('2d');
+  charts[id]=new Chart(ctx,{
+    type:'line',
+    data:{labels, datasets},
+    options:{...chartDefaults,
+      scales:{...chartDefaults.scales,
+        x:{...chartDefaults.scales.x, grid:{color:gridColor()}, ticks:{color:textColor(),font:{size:10}}},
+        y:{...chartDefaults.scales.y, grid:{color:gridColor()}, ticks:{color:textColor(),font:{size:10},callback:v=>v+'%'}}
+      }
+    }
+  });
+}
+
+// ── PROGRESS RENDER ────────────────────────────────────────
+function renderProgress(){
+  const weeksData = getAllWeeksData();
+  const streaks   = computeStreaks();
+
+  // Summary cards
+  document.getElementById('p-streak').textContent      = streaks.current;
+  document.getElementById('p-best-streak').textContent = streaks.best;
+
+  let totalLifts=0, totalRuns=0;
+  weeksData.forEach(({days})=>{
+    days.forEach(d=>{ if(d.hasLift&&d.checks['lift']) totalLifts++; if(d.isRun&&d.checks['run']) totalRuns++; });
+  });
+  document.getElementById('p-lifts').textContent = totalLifts;
+  document.getElementById('p-runs').textContent  = totalRuns;
+
+  // Streak card
+  const s=streaks.current;
+  document.getElementById('streak-icon').textContent = s>=14?'🏆':s>=7?'🔥':s>=3?'⚡':'💪';
+  document.getElementById('streak-headline').textContent =
+    s>=14?'Unstoppable — '+s+' days!':s>=7?'On fire — '+s+' day streak!':s>=3?s+' days and counting':s===0?'Start your streak today':'Keep it going';
+  document.getElementById('streak-subline').textContent =
+    s>=7?'Your consistency is paying off. Keep the momentum.':'Hit all your daily targets to build your streak.';
+
+  if(weeksData.length===0){
+    ['chart-completion','chart-nutrition'].forEach(id=>{
+      if(charts[id]) charts[id].destroy();
+      const canvas=document.getElementById(id);
+      const wrap=canvas.parentElement;
+      canvas.style.display='none';
+      if(!wrap.querySelector('.no-data')){
+        const msg=document.createElement('p'); msg.className='no-data';
+        msg.textContent='Complete some days to see your chart'; wrap.appendChild(msg);
+      }
+    });
+    document.getElementById('streak-dots').innerHTML='<p class="no-data">No data yet — start tracking!</p>';
+    return;
+  }
+
+  const labels      = weeksData.map(({week})=>'W'+week);
+  const completion  = weeksData.map(({days})=>getWeekStats(days).completionPct);
+  const proteinRate = weeksData.map(({days})=>getWeekStats(days).proteinPct);
+  const calsRate    = weeksData.map(({days})=>getWeekStats(days).calsPct);
+
+  // Show canvases in case they were hidden
+  document.getElementById('chart-completion').style.display='';
+  document.getElementById('chart-nutrition').style.display='';
+  document.querySelectorAll('.no-data').forEach(el=>el.remove());
+
+  makeChart('chart-completion', labels, [{
+    label:'Weekly completion',
+    data: completion,
+    borderColor:'#639922', backgroundColor:'rgba(99,153,34,0.12)',
+    tension:.35, fill:true, pointRadius:4, pointBackgroundColor:'#639922',
+    borderWidth:2
+  }]);
+
+  makeChart('chart-nutrition', labels, [
+    { label:'Protein hit rate', data:proteinRate, borderColor:'#378ADD', backgroundColor:'rgba(55,138,221,0.10)',
+      tension:.35, fill:false, pointRadius:4, pointBackgroundColor:'#378ADD', borderWidth:2 },
+    { label:'Calorie hit rate', data:calsRate,    borderColor:'#7F77DD', backgroundColor:'rgba(127,119,221,0.10)',
+      tension:.35, fill:false, pointRadius:4, pointBackgroundColor:'#7F77DD', borderWidth:2, borderDash:[4,3] }
+  ]);
+
+  // Heatmap dots — last 4 weeks × 7 days
+  const dots=document.getElementById('streak-dots');
+  dots.innerHTML='';
+  const recent=weeksData.slice(-4);
+  recent.forEach(({week,days})=>{
+    days.forEach((day,i)=>{
+      const pct=getDayCompletion(day,i,days);
+      let bg, color;
+      if(pct<0)      { bg='var(--bg-secondary)'; color='var(--text-secondary)'; }
+      else if(pct===100){ bg='#639922'; color='#fff'; }
+      else if(pct>0) { bg='#EF9F27'; color='#7a4a00'; }
+      else           { bg='var(--bg-secondary)'; color='var(--text-secondary)'; }
+      const dot=document.createElement('div');
+      dot.className='week-dot';
+      dot.style.cssText=`background:${bg};color:${color}`;
+      dot.title=`W${week} ${DAYS[i]}: ${pct<0?'rest':pct+'%'}`;
+      dot.textContent=DAYS[i].charAt(0);
+      dots.appendChild(dot);
+    });
+    // Week label spacer
+    const spacer=document.createElement('div');
+    spacer.style.cssText='width:100%;font-size:10px;color:var(--text-secondary);margin:2px 0 4px;';
+    spacer.textContent='Week '+week;
+    dots.appendChild(spacer);
+  });
+}
+
+// ── TAB SWITCHING ──────────────────────────────────────────
+function showTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  event.target.classList.add('active');
+  if(name==='progress') renderProgress();
+}
+
+// ── WEEK NAV ───────────────────────────────────────────────
+function changeWeek(dir){
+  currentWeek=Math.max(1,Math.min(MAX_WEEKS,currentWeek+dir));
+  render();
+}
+function resetWeek(){
+  if(confirm('Reset week '+currentWeek+'? This clears all ticks for this week.'))
+    { saveWeek(currentWeek,defaultData()); render(); }
+}
+
+// ── INIT ───────────────────────────────────────────────────
+render();
+
+// ── EXPORT / IMPORT ────────────────────────────────────────
+function exportSave(){
+  const save = {};
+  for(let w = 1; w <= MAX_WEEKS; w++){
+    const d = loadWeek(w);
+    if(d) save[skey(w)] = d;
+  }
+  if(Object.keys(save).length === 0){
+    showToast('Nothing to export yet!'); return;
+  }
+  const blob = new Blob([JSON.stringify(save, null, 2)], {type:'application/json'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  const date = new Date().toISOString().slice(0,10);
+  a.href = url; a.download = 'fitness-save-'+date+'.json';
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+  showToast('Save exported!');
+}
+
+function importSave(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    try{
+      const save = JSON.parse(ev.target.result);
+      const keys = Object.keys(save).filter(k => k.startsWith('ft4_w'));
+      if(keys.length === 0){ showToast('No valid data found in file.'); return; }
+      if(!confirm('This will overwrite your current data with the imported save. Continue?')){ return; }
+      keys.forEach(k => {
+        try{ localStorage.setItem(k, JSON.stringify(save[k])); }catch(err){}
+      });
+      render();
+      showToast('Imported '+keys.length+' week'+(keys.length>1?'s':'')+'!');
+    } catch(err){
+      showToast('Invalid save file.');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+let toastTimer;
+function showToast(msg){
+  let toast = document.getElementById('ft-toast');
+  if(!toast){
+    toast = document.createElement('div');
+    toast.id = 'ft-toast'; toast.className = 'toast';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>toast.classList.remove('show'), 2500);
+}
+
+</script>
+</body>
+</html>
